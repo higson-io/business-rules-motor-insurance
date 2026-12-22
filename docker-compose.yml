@@ -1,8 +1,24 @@
 version: "3.7"
 services:
+  # Generates a random JWT key on the first start and shares it with studio and runtime-rest.
+  # File name = Higson property name, file content = property value.
+  jwt-key:
+    image: alpine:3.22
+    network_mode: none
+    working_dir: /jwt
+    command:
+      - sh
+      - -c
+      - |
+        [ -s higson.security.jwt.secret-key ] && exit 0
+        head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > higson.security.jwt.secret-key
+        cp higson.security.jwt.secret-key higson.studio.security.token.verification.secret-key
+    volumes:
+      - jwt:/jwt
+
   db:
     container_name: db
-    image: decerto/higson-demo-database:4.0.0
+    image: decerto/higson-demo-database:4.3.0
     ports:
       - "8082:8082"
       - "9092:9092"
@@ -11,48 +27,68 @@ services:
 
   studio:
     container_name: studio
-    image: decerto/higson-studio:4.0.11
+    image: decerto/higson-studio:4.3.9
     environment:
       - HIGSON_DATABASE_URL=jdbc:h2:tcp://db/higson.demo;NON_KEYWORDS=VALUE
       - HIGSON_DATABASE_DIALECT=h2
       - HIGSON_DATABASE_USERNAME=sa
       - HIGSON_DATABASE_PASSWORD=sa
       - HIGSON_STUDIO_SETUP_PASSWORD_FORCE_CHANGE_ENABLED=false
+      - SPRING_CONFIG_IMPORT=configtree:/jwt/
+    volumes:
+      - jwt:/jwt:ro
     ports:
       - "38080:38080"
+    # Studio upgrades the database schema on startup, so the other services wait until it is ready
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:38080/higson/api/actuator/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
     depends_on:
-      - db
+      db:
+        condition: service_started
+      jwt-key:
+        condition: service_completed_successfully
     networks:
       - higson-net
 
   runtime-rest:
     container_name: runtime-rest
-    image: decerto/higson-runtime-rest:4.0.11
+    image: decerto/higson-runtime-rest:4.3.9
     environment:
       - higson.database.url=jdbc:h2:tcp://db/higson.demo;NON_KEYWORDS=VALUE
       - higson.database.dialect=h2
       - higson.database.username=sa
       - higson.database.password=sa
       - higson.runtime.function.validate-arguments=true
+      - SPRING_CONFIG_IMPORT=configtree:/jwt/
+    volumes:
+      - jwt:/jwt:ro
     ports:
       - "8081:8081"
     depends_on:
-      - db
+      studio:
+        condition: service_healthy
     networks:
       - higson-net
 
   web:
     container_name: demo
-    image: decerto/higson-motor-insurance-demo:latest
+    image: decerto/higson-motor-insurance-demo:4.3.9
     environment:
       - HIGSON_DATABASE_URL=jdbc:h2:tcp://db/higson.demo
     ports:
       - "48080:48080"
     depends_on:
-      - db
+      studio:
+        condition: service_healthy
     networks:
       - higson-net
 
 networks:
   higson-net:
     driver: bridge
+
+volumes:
+  jwt:
