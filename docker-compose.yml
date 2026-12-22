@@ -75,7 +75,7 @@ services:
 
   web:
     container_name: demo
-    image: decerto/higson-motor-insurance-demo:4.3.9
+    image: decerto/higson-motor-insurance-demo:4.3.0
     environment:
       - HIGSON_DATABASE_URL=jdbc:h2:tcp://db/higson.demo
     ports:
