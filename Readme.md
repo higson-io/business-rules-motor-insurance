@@ -41,7 +41,7 @@ To update:
 npm install npm@latest -g
 ```
 
-#### Higson Studio 4.0.2
+#### Higson Studio 4.3.9
 1. Go to:  https://www.higson.io/docs/download
 2. download zip, unpack it to the directory of your choice and run it as described [here](https://www.higson.io/docs/start-documentation). 
 
@@ -98,6 +98,11 @@ docker compose up
 * By default Higson Studio will be available at: [host]:38080/higson/app
 * By default Demo application will be available at: [host]:48080/demo
 * By default Runtime REST will be available at: [host]:8081/api ([host]:8081/swagger-ui.html)
+
+Good to know:
+* Higson Studio starts first and upgrades the demo database. Runtime REST and the demo application start as soon as Studio is ready.
+* The JWT key required by Higson Studio and Runtime REST is generated randomly on the first start and kept in the `jwt` docker volume. No configuration is needed. `docker compose down -v` removes it and the next start generates a new one.
+* Higson Studio requires a license, which is not included in this demo. The demo application calculates quotes without it.
 
 ## Executable war
 Enable maven profile "all_in_one" to build fully executable war archive, eg.
